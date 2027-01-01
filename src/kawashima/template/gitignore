@@ -1,0 +1,6 @@
+# Raw conversations: large, private, and not knowledge yet.
+conversations/
+.kawashima/
+logs/
+.obsidian/workspace*
+.trash/

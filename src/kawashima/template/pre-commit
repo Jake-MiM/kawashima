@@ -1,0 +1,27 @@
+#!/bin/sh
+# Installed by `kawashima init`. Refuses the commit if a staged note breaks
+# the schema, or if anything staged looks like a secret.
+set -eu
+root=$(git rev-parse --show-toplevel)
+
+if ! KAWASHIMA_VAULT="$root" @PYTHON@ -m kawashima validate --staged; then
+    echo "pre-commit: refused, a note fails the schema (see above)." >&2
+    exit 1
+fi
+
+[ "@SECRET_SCAN@" = yes ] || exit 0
+
+# Cron's PATH is minimal, hence the ~/.local/bin fallback. Fails closed: no
+# scanner, no commit.
+scanner=$(command -v gitleaks || true)
+if [ -z "$scanner" ] && [ -x "$HOME/.local/bin/gitleaks" ]; then
+    scanner="$HOME/.local/bin/gitleaks"
+fi
+if [ -z "$scanner" ]; then
+    echo "pre-commit: refused, gitleaks is not installed." >&2
+    exit 1
+fi
+if ! "$scanner" git --pre-commit --staged --redact --no-banner --verbose "$root"; then
+    echo "pre-commit: refused, something staged looks like a secret (redacted above)." >&2
+    exit 1
+fi
